@@ -123,7 +123,7 @@ pub fn enum_windows(include_all: bool) -> Vec<WindowInfo> {
 
 /// Mirrors `setSize()` / `MoveWindow`.
 pub fn move_window(hwnd: HWND, x: i32, y: i32, width: i32, height: i32) -> Result<()> {
-    unsafe { MoveWindow(hwnd, x, y, width, height, true.into()) }
+    unsafe { MoveWindow(hwnd, x, y, width, height, true) }
         .map_err(|_| DcmdError::Win32Call("MoveWindow", 0))
 }
 

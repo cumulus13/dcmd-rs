@@ -86,7 +86,7 @@ impl Console {
             Right: right,
             Bottom: bottom,
         };
-        unsafe { SetConsoleWindowInfo(self.handle, true.into(), &rect) }
+        unsafe { SetConsoleWindowInfo(self.handle, true, &rect) }
             .map_err(|_| DcmdError::Win32Call("SetConsoleWindowInfo", last_error()))
     }
 
@@ -104,7 +104,7 @@ impl Console {
             FontWeight: weight,
             FaceName: wide,
         };
-        unsafe { SetCurrentConsoleFontEx(self.handle, false.into(), &mut font) }
+        unsafe { SetCurrentConsoleFontEx(self.handle, false, &mut font) }
             .map_err(|_| DcmdError::Win32Call("SetCurrentConsoleFontEx", last_error()))
     }
 }
