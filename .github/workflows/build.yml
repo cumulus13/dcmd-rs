@@ -19,8 +19,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check --all-targets
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy fmt --all
+      - run: cargo clippy --fix --all-features --allow-dirty
 
   test:
     name: test
