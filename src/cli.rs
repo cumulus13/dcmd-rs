@@ -1,12 +1,12 @@
 use clap::Parser;
-
+use clap_color_help::default_styles;
 /// dcmd - Windows console & window management CLI.
 ///
 /// Resize/move the console window, pin windows always-on-top, hide/show/
 /// minimize/maximize/restore windows by name or PID, change the console
 /// font, and inspect/resize the console screen buffer.
 #[derive(Parser, Debug)]
-#[command(name = "dcmd", version, about, long_about = None)]
+#[command(name = "dcmd", version, about, long_about = None, styles=default_styles())]
 pub struct Cli {
     /// Set console window width (pixels)
     #[arg(short = 'W', long)]

@@ -2,3 +2,18 @@
 *.pdb
 .vscode/
 .idea/
+# PT backup directory
+.pt/
+
+# Added entries (8 items)
+tmp*
+src/tmp*
+*.exe
+downloads/
+download/
+PLAN.md
+README*.md
+*.log
+
+# Added entries (1 items)
+*.0
