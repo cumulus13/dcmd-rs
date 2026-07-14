@@ -19,7 +19,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy fmt --all
+      - run: cargo fmt --all
       - run: cargo clippy --fix --all-features --allow-dirty
 
   test:
