@@ -129,10 +129,10 @@ mod tests {
 
     #[test]
     fn pos_value_prefers_keyword_over_number() {
-        matches!(PosValue::parse("right"), PosValue::Keyword(PosKeyword::Right));
-        matches!(PosValue::parse("123"), PosValue::Pixels(123));
+        assert!(matches!(PosValue::parse("right"), PosValue::Keyword(PosKeyword::Right)));
+        assert!(matches!(PosValue::parse("123"), PosValue::Pixels(123)));
         // Garbage falls back to 0, matching the Python try/except default.
-        matches!(PosValue::parse("garbage"), PosValue::Pixels(0));
+        assert!(matches!(PosValue::parse("garbage"), PosValue::Pixels(0)));
     }
 
     #[test]

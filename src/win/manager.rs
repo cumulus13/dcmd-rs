@@ -17,6 +17,21 @@ use super::console::Console;
 use super::process;
 use super::window::{self, hwnd_of};
 
+/// Matches a window title against a filter token the way the original
+/// Python did (`if i.lower() == x[0].lower(): ... else: if i.lower() in
+/// x[0].lower() and not 'administrator' in x[0].lower(): ...`): an *exact*
+/// (case-insensitive) title match always counts — even if that title
+/// happens to contain "administrator" (e.g. the user typed the full title
+/// of an elevated window on purpose). A *substring* match only counts if
+/// the title does **not** contain "administrator", so a loose filter like
+/// `-t notepad` doesn't also grab an elevated "Administrator: notepad"
+/// duplicate window.
+fn title_matches(title: &str, needle: &str) -> bool {
+    let t = title.to_lowercase();
+    let n = needle.to_lowercase();
+    t == n || (t.contains(&n) && !t.contains("administrator"))
+}
+
 pub fn run(cli: Cli) -> Result<()> {
     if let Some(secs) = cli.wait {
         debug!("waiting {secs}s before executing");
@@ -60,7 +75,7 @@ pub fn run(cli: Cli) -> Result<()> {
     }
     if cli.buffer_column.is_some() || cli.buffer_row.is_some() {
         let console = Console::new()?;
-        console.set_buffer(cli.buffer_row.unwrap_or(0), cli.buffer_column.unwrap_or(0))?;
+        console.set_buffer(cli.buffer_column, cli.buffer_row)?;
     }
 
     // The original always applies font settings (they carry defaults), so
@@ -265,11 +280,7 @@ fn do_top(name: Option<&str>, normal: bool) -> Result<()> {
         Some(name) => {
             let matches: Vec<WindowInfo> = window::enum_windows(false)
                 .into_iter()
-                .filter(|w| {
-                    let t = w.title.to_lowercase();
-                    let n = name.to_lowercase();
-                    (t == n || t.contains(&n)) && !t.contains("administrator")
-                })
+                .filter(|w| title_matches(&w.title, name))
                 .collect();
             match select_one(&matches, "Select number to top")? {
                 Some(w) => hwnd_of(w.hwnd),
@@ -303,11 +314,7 @@ fn apply(filters: &[String], action: fn(windows::Win32::Foundation::HWND), verb:
             if names.is_empty() {
                 return false;
             }
-            let t = w.title.to_lowercase();
-            names.iter().any(|n| {
-                let n = n.to_lowercase();
-                (t == n || t.contains(&n)) && !t.contains("administrator")
-            })
+            names.iter().any(|n| title_matches(&w.title, n))
         })
         .collect();
 

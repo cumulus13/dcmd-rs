@@ -52,16 +52,29 @@ impl Console {
         })
     }
 
-    /// Mirrors `setBuffer()`: resizes the screen buffer (rows/columns).
-    /// Falls back to re-querying the buffer info once, same as the
-    /// Python double-try/except dance, then surfaces the error instead of
-    /// shelling out to `mode.com` (`os.system("mo ...")`), which was a
-    /// last-ditch, best-effort fallback in the original script.
-    pub fn set_buffer(&self, rows: i16, columns: i16) -> Result<()> {
-        let size = COORD {
-            X: rows,
-            Y: columns,
-        };
+    /// Mirrors `setBuffer()`: resizes the console screen buffer.
+    ///
+    /// `columns` maps to `COORD.X` (buffer width) and `rows` maps to
+    /// `COORD.Y` (buffer height) — `SetConsoleScreenBufferSize` takes
+    /// `(X, Y)`, i.e. `(columns, rows)`, *not* `(rows, columns)`.
+    ///
+    /// Either argument may be `None` (only one of `--buffer-column` /
+    /// `--buffer-row` given on the CLI); the missing axis falls back to the
+    /// console's *current* size for that axis, matching the Python
+    /// original's `if not rows: rows = width`. Win32 requires both
+    /// dimensions to be positive and rejects a buffer smaller than the
+    /// current visible window rect — passing `0` for an unset axis, or a
+    /// value smaller than the window, both fail with
+    /// `ERROR_INVALID_PARAMETER` (87), so we clamp against both floors.
+    pub fn set_buffer(&self, columns: Option<i16>, rows: Option<i16>) -> Result<()> {
+        let current = self.buffer_info()?;
+        let win_width = (current.right - current.left + 1).max(1);
+        let win_height = (current.bottom - current.top + 1).max(1);
+
+        let columns = columns.unwrap_or(current.width).max(1).max(win_width);
+        let rows = rows.unwrap_or(current.height).max(1).max(win_height);
+
+        let size = COORD { X: columns, Y: rows };
         let result = unsafe { SetConsoleScreenBufferSize(self.handle, size) };
         if result.is_ok() {
             return Ok(());

@@ -9,8 +9,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumWindows, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW,
     GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MoveWindow, SetWindowPos,
     ShowWindow, HWND_NOTOPMOST, HWND_TOPMOST, SET_WINDOW_POS_FLAGS,
-    SM_CXSCREEN, SM_CYSCREEN, SWP_NOZORDER, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE,
-    SW_SHOW,
+    SM_CXSCREEN, SM_CYSCREEN, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE,
+    SW_RESTORE, SW_SHOW,
 };
 
 /// Window titles the original tool always excludes from listings — mostly
@@ -47,7 +47,7 @@ pub fn screen_size() -> (i32, i32) {
 pub fn window_rect(hwnd: HWND) -> Result<RECT> {
     let mut rect = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut rect) }
-        .map_err(|_| DcmdError::Win32Call("GetWindowRect", 0))?;
+        .map_err(|_| DcmdError::Win32Call("GetWindowRect", last_error()))?;
     Ok(rect)
 }
 
@@ -124,7 +124,7 @@ pub fn enum_windows(include_all: bool) -> Vec<WindowInfo> {
 /// Mirrors `setSize()` / `MoveWindow`.
 pub fn move_window(hwnd: HWND, x: i32, y: i32, width: i32, height: i32) -> Result<()> {
     unsafe { MoveWindow(hwnd, x, y, width, height, true) }
-        .map_err(|_| DcmdError::Win32Call("MoveWindow", 0))
+        .map_err(|_| DcmdError::Win32Call("MoveWindow", last_error()))
 }
 
 /// Mirrors `setAlwaysOnTop()` / `setNormal()`. Not currently wired to a CLI
@@ -134,26 +134,20 @@ pub fn move_window(hwnd: HWND, x: i32, y: i32, width: i32, height: i32) -> Resul
 pub fn set_topmost(hwnd: HWND, topmost: bool, x: i32, y: i32, width: i32, height: i32) -> Result<()> {
     let insert_after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
     unsafe { SetWindowPos(hwnd, insert_after, x, y, width, height, SET_WINDOW_POS_FLAGS(0)) }
-        .map_err(|_| DcmdError::Win32Call("SetWindowPos", 0))
+        .map_err(|_| DcmdError::Win32Call("SetWindowPos", last_error()))
 }
 
-/// Same as `set_topmost` but preserves current size/position, used by
-/// `setTop()`.
+/// Changes only the z-order (topmost vs. not) of `hwnd`, leaving its
+/// position and size untouched. Used by `setTop()`.
+///
+/// Note: this must **not** pass `SWP_NOZORDER` — that flag tells Windows to
+/// *ignore* `hwndInsertAfter`, which would silently defeat the entire
+/// purpose of this call. `SWP_NOMOVE | SWP_NOSIZE` is the correct pair for
+/// "change z-order only".
 pub fn set_topmost_inplace(hwnd: HWND, topmost: bool) -> Result<()> {
-    let rect = window_rect(hwnd)?;
     let insert_after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
-    unsafe {
-        SetWindowPos(
-            hwnd,
-            insert_after,
-            rect.left,
-            rect.top,
-            rect.right - rect.left,
-            rect.bottom - rect.top,
-            SWP_NOZORDER,
-        )
-    }
-    .map_err(|_| DcmdError::Win32Call("SetWindowPos", 0))
+    unsafe { SetWindowPos(hwnd, insert_after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE) }
+        .map_err(|_| DcmdError::Win32Call("SetWindowPos", last_error()))
 }
 
 pub fn show(hwnd: HWND) {
@@ -186,4 +180,8 @@ pub fn bring_to_top(hwnd: HWND) {
 /// `WindowInfo::hwnd`.
 pub fn hwnd_of(raw: isize) -> HWND {
     HWND(raw as _)
+}
+
+fn last_error() -> u32 {
+    unsafe { windows::Win32::Foundation::GetLastError().0 }
 }
