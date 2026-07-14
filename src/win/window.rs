@@ -1,0 +1,189 @@
+//! Window enumeration & manipulation, mirroring the Python
+//! `getListWindows`, `setSize`, `setAlwaysOnTop`, `setTop`, `setHide`,
+//! `setShow`, `setMinimize`, `setMaximize`, `setRestore` methods.
+
+use crate::error::{DcmdError, Result};
+use crate::types::WindowInfo;
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+use windows::Win32::UI::WindowsAndMessaging::{
+    BringWindowToTop, EnumWindows, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW,
+    GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MoveWindow, SetWindowPos,
+    ShowWindow, HWND_NOTOPMOST, HWND_TOPMOST, SET_WINDOW_POS_FLAGS,
+    SM_CXSCREEN, SM_CYSCREEN, SWP_NOZORDER, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE,
+    SW_SHOW,
+};
+
+/// Window titles the original tool always excludes from listings — mostly
+/// invisible helper/IME/tray windows that clutter output.
+pub const EXCLUDED_TITLES: &[&str] = &[
+    "Form1",
+    "Default IME",
+    "MSCTFIME UI",
+    "frmTray",
+    "frmBar",
+    "frmLine1",
+    "frmLine2",
+    "frmLine3",
+    "frmLine4",
+    "frmLine5",
+    "Rating",
+    "CD Art Display 1.x Class",
+    "CADnotifier",
+    "CiceroUIWndFrame",
+    "VistaSwitcher",
+    "DDE Server Window",
+    "uninteresting",
+    "DWM Notification Window",
+    "EndSessionWindow",
+    "Program Manager",
+    "GetPosWnd",
+    "igfxtrayWindow",
+];
+
+pub fn screen_size() -> (i32, i32) {
+    unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) }
+}
+
+pub fn window_rect(hwnd: HWND) -> Result<RECT> {
+    let mut rect = RECT::default();
+    unsafe { GetWindowRect(hwnd, &mut rect) }
+        .map_err(|_| DcmdError::Win32Call("GetWindowRect", 0))?;
+    Ok(rect)
+}
+
+fn window_title(hwnd: HWND) -> String {
+    let len = unsafe { GetWindowTextLengthW(hwnd) };
+    if len == 0 {
+        return String::new();
+    }
+    let mut buf = vec![0u16; (len + 1) as usize];
+    let copied = unsafe { GetWindowTextW(hwnd, &mut buf) };
+    String::from_utf16_lossy(&buf[..copied as usize])
+}
+
+struct EnumCtx {
+    include_all: bool,
+    windows: Vec<WindowInfo>,
+    /// Pre-populated process table, used to fill in a title when a window
+    /// has no text (mirrors the Python fallback to `psutil.Process(pid).name()`).
+    procs: sysinfo::System,
+}
+
+extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    let ctx = unsafe { &mut *(lparam.0 as *mut EnumCtx) };
+
+    let mut title = window_title(hwnd);
+    let rect = match window_rect(hwnd) {
+        Ok(r) => r,
+        Err(_) => RECT::default(),
+    };
+
+    let mut pid: u32 = 0;
+    let tid = unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid as *mut u32)) };
+
+    if title.is_empty() {
+        if let Some(p) = ctx.procs.process(sysinfo::Pid::from_u32(pid)) {
+            title = p.name().to_string_lossy().to_string();
+        }
+    }
+
+    let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
+    let excluded = EXCLUDED_TITLES.contains(&title.as_str()) || title.chars().count() == 1;
+
+    if ctx.include_all || !excluded {
+        if !title.is_empty() || ctx.include_all {
+            ctx.windows.push(WindowInfo {
+                title,
+                rect: (rect.left, rect.top, rect.right, rect.bottom),
+                pid,
+                tid,
+                hwnd: hwnd.0 as isize,
+                visible,
+            });
+        }
+    }
+
+    BOOL::from(true)
+}
+
+/// Mirrors `getListWindows(all=...)` minus the interactive filtering
+/// (handled at a higher level in `manager.rs`).
+pub fn enum_windows(include_all: bool) -> Vec<WindowInfo> {
+    let procs = sysinfo::System::new_all();
+    let mut ctx = EnumCtx {
+        include_all,
+        windows: Vec::new(),
+        procs,
+    };
+    unsafe {
+        let _ = EnumWindows(Some(enum_proc), LPARAM(&mut ctx as *mut _ as isize));
+    }
+    ctx.windows
+}
+
+/// Mirrors `setSize()` / `MoveWindow`.
+pub fn move_window(hwnd: HWND, x: i32, y: i32, width: i32, height: i32) -> Result<()> {
+    unsafe { MoveWindow(hwnd, x, y, width, height, true.into()) }
+        .map_err(|_| DcmdError::Win32Call("MoveWindow", 0))
+}
+
+/// Mirrors `setAlwaysOnTop()` / `setNormal()`. Not currently wired to a CLI
+/// flag (the current CLI always preserves position via
+/// `set_topmost_inplace`); kept for API parity and potential library use.
+#[allow(dead_code)]
+pub fn set_topmost(hwnd: HWND, topmost: bool, x: i32, y: i32, width: i32, height: i32) -> Result<()> {
+    let insert_after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    unsafe { SetWindowPos(hwnd, insert_after, x, y, width, height, SET_WINDOW_POS_FLAGS(0)) }
+        .map_err(|_| DcmdError::Win32Call("SetWindowPos", 0))
+}
+
+/// Same as `set_topmost` but preserves current size/position, used by
+/// `setTop()`.
+pub fn set_topmost_inplace(hwnd: HWND, topmost: bool) -> Result<()> {
+    let rect = window_rect(hwnd)?;
+    let insert_after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    unsafe {
+        SetWindowPos(
+            hwnd,
+            insert_after,
+            rect.left,
+            rect.top,
+            rect.right - rect.left,
+            rect.bottom - rect.top,
+            SWP_NOZORDER,
+        )
+    }
+    .map_err(|_| DcmdError::Win32Call("SetWindowPos", 0))
+}
+
+pub fn show(hwnd: HWND) {
+    let _ = unsafe { ShowWindow(hwnd, SW_SHOW) };
+}
+
+pub fn hide(hwnd: HWND) {
+    let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+}
+
+pub fn minimize(hwnd: HWND) {
+    let _ = unsafe { ShowWindow(hwnd, SW_MINIMIZE) };
+}
+
+pub fn maximize(hwnd: HWND) {
+    let _ = unsafe { ShowWindow(hwnd, SW_MAXIMIZE) };
+    bring_to_top(hwnd);
+}
+
+pub fn restore(hwnd: HWND) {
+    let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
+    bring_to_top(hwnd);
+}
+
+pub fn bring_to_top(hwnd: HWND) {
+    let _ = unsafe { BringWindowToTop(hwnd) };
+}
+
+/// Helper to reconstruct an `HWND` from the isize we stash in
+/// `WindowInfo::hwnd`.
+pub fn hwnd_of(raw: isize) -> HWND {
+    HWND(raw as _)
+}
