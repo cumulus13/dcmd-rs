@@ -17,6 +17,12 @@ use colored::Colorize;
 use clap_version_flag::colorful_version;
 
 fn main() {
+    let os_args: Vec <String> = std::env::args().collect();
+    if os_args.len() > 2 && (os_args[1] == "-V" || os_args[1] == "--version") {
+        let version = colorful_version!();
+        version.print_and_exit();
+    }
+    
     // Mirrors the original Python `usage()`: with zero arguments, print
     // help and exit immediately rather than silently doing nothing (every
     // flag is optional, so clap alone won't trigger a "missing args" error).
@@ -24,11 +30,6 @@ fn main() {
         let _ = cli::Cli::command().print_help();
         println!();
         return;
-    }
-    let os_args: Vec <String> = std::env::args().collect();
-    if os_args.len() > 2 && (os_args[1] == "-V" || os_args[1] == "--version") {
-        let version = colorful_version!();
-        version.print_and_exit();
     }
 
     let cli = cli::Cli::parse();
