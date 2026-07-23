@@ -7,6 +7,7 @@
 
 mod cli;
 mod error;
+mod shortflags;
 mod types;
 
 #[cfg(windows)]
@@ -17,8 +18,8 @@ use colored::Colorize;
 use clap_version_flag::colorful_version;
 
 fn main() {
-    let os_args: Vec <String> = std::env::args().collect();
-    if os_args.len() > 2 && (os_args[1] == "-V" || os_args[1] == "--version") {
+    let raw: Vec<String> = std::env::args().collect();
+    if raw.len() > 2 && (raw[1] == "-V" || raw[1] == "--version") {
         let version = colorful_version!();
         version.print_and_exit();
     }
@@ -26,13 +27,17 @@ fn main() {
     // Mirrors the original Python `usage()`: with zero arguments, print
     // help and exit immediately rather than silently doing nothing (every
     // flag is optional, so clap alone won't trigger a "missing args" error).
-    if std::env::args().count() <= 1 {
+    if raw.len() <= 1 {
         let _ = cli::Cli::command().print_help();
         println!();
         return;
     }
 
-    let cli = cli::Cli::parse();
+    // Expand short-form aliases like `-bc`/`-gs`/`-nT` (see shortflags.rs)
+    // before clap ever sees argv — clap's `short` only supports single
+    // characters, so these two/three-letter shorthands from the original
+    // Python tool have to be rewritten to their `--long` form up front.
+    let cli = cli::Cli::parse_from(shortflags::expand(raw));
 
     let default_level = if cli.debug { "debug" } else { "warn" };
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_level)).init();

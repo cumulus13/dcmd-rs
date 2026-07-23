@@ -51,33 +51,33 @@ Sizing / positioning
   -x, --xpos <N|left|right|center> X position
   -y, --ypos <N|top|bottom|center> Y position
   -c, --center                    Center the window (overrides -x/-y)
-      --get-current-size          Print this console window's size/position
-      --get-screensize            Print the primary screen resolution
+      --get-current-size, -gs     Print this console window's size/position
+      --get-screensize, -gS       Print the primary screen resolution
 
 Screen buffer
-      --get-buffer                Print current console screen buffer info
-      --buffer-row <N>            Set screen buffer rows
-      --buffer-column <N>         Set screen buffer columns
+      --get-buffer, -gb           Print current console screen buffer info
+      --buffer-row, -br <N>       Set screen buffer rows
+      --buffer-column, -bc <N>    Set screen buffer columns
 
 Font
   -f, --font <NAME>               Console font name        [default: Consolas]
-      --font-size <N>             Console font size         [default: 13]
-      --font-bold <N>             Console font weight        [default: 400]
+      --font-size, -fs <N>        Console font size          [default: 13]
+      --font-bold, -fb <N>        Console font weight         [default: 400]
 
 Window listing
   -l, --list-window               List named/titled windows
-      --list-all-window           List every top-level window
-      --list-window-hide          List currently hidden windows
+      --list-all-window, -la      List every top-level window
+      --list-window-hide, -lh     List currently hidden windows
 
 Always-on-top
   -t, --always-top <NAME>         Pin a window (by title) always-on-top
-      --not-always-top <NAME>     Unpin a window from always-on-top
+      --not-always-top, -nt <NAME> Unpin a window from always-on-top
   -T, --always-top-this           Pin *this* console window always-on-top
-      --not-always-top-this       Unpin *this* console window
+      --not-always-top-this, -nT  Unpin *this* console window
 
 Bulk window actions (accept one or more NAME/PID tokens)
-      --hide [NAME|PID ...]       Hide matching window(s)
-  -s, --show [NAME|PID|all ...]   Show matching window(s) ("all" = every hidden one)
+      --hide, -hd [NAME|PID ...]  Hide matching window(s)
+  -s, --show, -sw [NAME|PID|all ...] Show matching window(s) ("all" = every hidden one)
   -M, --maximize [NAME|PID ...]   Maximize matching window(s)
   -m, --minimize [NAME|PID ...]   Minimize matching window(s)
   -r, --restore [NAME|PID ...]    Restore & focus matching window(s)
@@ -89,6 +89,16 @@ Misc
   -h, --help                      Print help
   -V, --version                   Print version
 ```
+
+> **About the two/three-letter short flags** (`-gb`, `-bc`, `-br`, `-fs`,
+> `-fb`, `-lh`, `-la`, `-nt`, `-nT`, `-gS`, `-gs`, `-hd`, `-sw`): these mirror
+> the original Python `argparse` tool's flag set, but clap (the CLI parser
+> `dcmd` uses) only supports single-character `short` flags — it has no
+> native concept of a multi-letter, single-dash flag. `dcmd` restores them
+> via a small pre-parse rewrite step (`src/shortflags.rs`) that expands each
+> alias to its `--long` form before clap ever sees argv, so `dcmd -bc 200`
+> and `dcmd --buffer-column 200` are exactly equivalent. `-gS` and `-gs` are
+> deliberately case-sensitive and distinct, same as the original.
 
 ### Examples
 
@@ -138,6 +148,7 @@ same as the original Python tool.
   * `src/win/window.rs` — window enumeration & manipulation (`EnumWindows`, `MoveWindow`, `SetWindowPos`, `ShowWindow`).
   * `src/win/process.rs` — process listing/filtering.
   * `src/win/manager.rs` — CLI-to-Win32 orchestration (selection prompts, filter resolution).
+  * `src/shortflags.rs` — expands two/three-letter short aliases (`-bc`, `-gs`, ...) to their `--long` form before clap parses argv.
 
 ## Development
 

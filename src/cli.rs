@@ -6,7 +6,22 @@ use clap_color_help::default_styles;
 /// minimize/maximize/restore windows by name or PID, change the console
 /// font, and inspect/resize the console screen buffer.
 #[derive(Parser, Debug)]
-#[command(name = "dcmd", version, about, long_about = None, styles=default_styles())]
+#[command(
+    name = "dcmd",
+    version,
+    about,
+    long_about = None,
+    styles=default_styles(),
+    after_help = "\
+SHORT ALIASES (expanded to the long flag above before parsing):
+  -gb   --get-buffer          -bc   --buffer-column
+  -br   --buffer-row          -fs   --font-size
+  -fb   --font-bold           -lh   --list-window-hide
+  -la   --list-all-window     -nt   --not-always-top
+  -nT   --not-always-top-this -gS   --get-screensize
+  -gs   --get-current-size    -hd   --hide
+  -sw   --show (same as -s)"
+)]
 pub struct Cli {
     /// Set console window width (pixels)
     #[arg(short = 'W', long)]
@@ -28,15 +43,15 @@ pub struct Cli {
     #[arg(short = 'c', long)]
     pub center: bool,
 
-    /// Print the current console screen buffer info
+    /// Print the current console screen buffer info [short: -gb]
     #[arg(long = "get-buffer")]
     pub get_buffer: bool,
 
-    /// Set screen buffer columns
+    /// Set screen buffer columns [short: -bc]
     #[arg(long = "buffer-column")]
     pub buffer_column: Option<i16>,
 
-    /// Set screen buffer rows
+    /// Set screen buffer rows [short: -br]
     #[arg(long = "buffer-row")]
     pub buffer_row: Option<i16>,
 
@@ -44,11 +59,11 @@ pub struct Cli {
     #[arg(short = 'f', long, default_value = "Consolas")]
     pub font: String,
 
-    /// Change console font size (height)
+    /// Change console font size (height) [short: -fs]
     #[arg(long = "font-size", default_value_t = 13)]
     pub font_size: i16,
 
-    /// Change console font weight (e.g. 400 regular, 700 bold)
+    /// Change console font weight (e.g. 400 regular, 700 bold) [short: -fb]
     #[arg(long = "font-bold", default_value_t = 400)]
     pub font_bold: u32,
 
@@ -56,11 +71,11 @@ pub struct Cli {
     #[arg(short = 'l', long = "list-window")]
     pub list_window: bool,
 
-    /// List currently hidden windows
+    /// List currently hidden windows [short: -lh]
     #[arg(long = "list-window-hide")]
     pub list_window_hide: bool,
 
-    /// List every top-level window, including untitled/system ones
+    /// List every top-level window, including untitled/system ones [short: -la]
     #[arg(long = "list-all-window")]
     pub list_all_window: bool,
 
@@ -68,7 +83,7 @@ pub struct Cli {
     #[arg(short = 't', long = "always-top")]
     pub always_top: Option<String>,
 
-    /// Unpin a window (by name) from always-on-top
+    /// Unpin a window (by name) from always-on-top [short: -nt]
     #[arg(long = "not-always-top")]
     pub not_always_top: Option<String>,
 
@@ -76,23 +91,23 @@ pub struct Cli {
     #[arg(short = 'T', long = "always-top-this")]
     pub always_top_this: bool,
 
-    /// Unpin *this* console window from always-on-top
+    /// Unpin *this* console window from always-on-top [short: -nT]
     #[arg(long = "not-always-top-this")]
     pub not_always_top_this: bool,
 
-    /// Print the screen size
+    /// Print the screen size [short: -gS (uppercase S)]
     #[arg(long = "get-screensize")]
     pub get_screensize: bool,
 
-    /// Print this console window's current size/position
+    /// Print this console window's current size/position [short: -gs (lowercase s)]
     #[arg(long = "get-current-size")]
     pub get_current_size: bool,
 
-    /// Hide window(s) by name or PID
+    /// Hide window(s) by name or PID [short: -hd]
     #[arg(long, num_args = 0.., value_name = "NAME|PID")]
     pub hide: Option<Vec<String>>,
 
-    /// Show window(s) by name or PID ("all" shows every hidden window)
+    /// Show window(s) by name or PID ("all" shows every hidden window) [also: -sw]
     #[arg(short = 's', long = "show", num_args = 0.., value_name = "NAME|PID|all")]
     pub show: Option<Vec<String>>,
 
